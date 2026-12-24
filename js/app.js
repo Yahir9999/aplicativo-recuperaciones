@@ -319,20 +319,17 @@ function seleccionarRegistroGrupal() {
 
     modoRegistro = "GRUPAL";
     esRegistroGrupal = true;
-    tipoCaptura = "BUEN ESTADO";
+    tipoCaptura = "";
 
     opcionesCaptura.forEach(o =>
         o.classList.remove("activa")
     );
 
-    document
-        .querySelector('[data-tipo="BUEN ESTADO"]')
-        .classList.add("activa");
-
     ocultarTodasLasSecciones();
 
     mostrarSecciones(
         "seccionAuxiliar",
+        "seccionTipoCaptura",
         "seccionFolioGrupal"
     );
 
@@ -340,13 +337,21 @@ function seleccionarRegistroGrupal() {
         .getElementById("btnPDF")
         .disabled = true;
 
+    document
+        .getElementById("seccionBuenEstado")
+        .classList.add("oculto");
+
+    document
+        .getElementById("seccionDanada")
+        .classList.add("oculto");
+
     actualizarContador();
 
 }
 
 
 
-function seleccionarNuevoFolio() {
+async function seleccionarNuevoFolio() {
 
     modoFolio = "NUEVO";
     folioGrupal = "";
@@ -354,40 +359,58 @@ function seleccionarNuevoFolio() {
     const estructura =
         document.getElementById("estructuraBuenEstado");
 
-    // Habilitar y limpiar el selector.
     estructura.disabled = false;
     estructura.value = "";
 
-    // Ocultar captura de series hasta validar el folio.
-    document
-        .getElementById("capturaBuenEstado")
+    document.getElementById("capturaBuenEstado")
         .classList.add("oculto");
 
-    document
-        .getElementById("campoFoliosAbiertos")
+    document.getElementById("campoFoliosAbiertos")
         .classList.add("oculto");
 
-    document
-        .getElementById("folioGrupalActual")
+    document.getElementById("folioGrupalActual")
         .classList.add("oculto");
 
-    // Mostrar únicamente la sección del selector.
-    mostrarSecciones("seccionBuenEstado");
+    lote = [];
+    renderizarTabla();
+    actualizarContador();
 
-    alert("Selecciona el tipo de estructura para generar el folio.");
+    if (tipoCaptura === "DANADA") {
+
+        document.getElementById("seccionBuenEstado")
+            .classList.add("oculto");
+
+        document.getElementById("seccionDanada")
+            .classList.add("oculto");
+
+        await generarNuevoFolioGrupal();
+
+        return;
+    }
+
+    if (tipoCaptura === "BUEN ESTADO") {
+
+        document.getElementById("seccionDanada")
+            .classList.add("oculto");
+
+        document.getElementById("seccionBuenEstado")
+            .classList.remove("oculto");
+
+        alert("Selecciona el tipo de estructura para generar el folio.");
+
+    } else {
+
+        alert("Primero selecciona Buen Estado o Dañada.");
+
+    }
 
 }
 
 async function generarNuevoFolioGrupal() {
 
-    const fecha =
-        document.getElementById("fecha").value;
-
-    const cedi =
-        document.getElementById("cedi").value;
-
-    const estructura =
-        document.getElementById("estructuraBuenEstado").value;
+    const fecha = document.getElementById("fecha").value;
+    const cedi = document.getElementById("cedi").value;
+    const estructura = document.getElementById("estructuraBuenEstado").value;
 
     if (!fecha) {
         alert("Selecciona una fecha");
@@ -399,23 +422,29 @@ async function generarNuevoFolioGrupal() {
         return;
     }
 
-    if (!estructura) {
+    if (!tipoCaptura) {
+        alert("Selecciona Buen Estado o Dañada.");
+        return;
+    }
+
+    if (tipoCaptura === "BUEN ESTADO" && !estructura) {
         alert("Selecciona una estructura");
         return;
     }
 
     try {
 
-        const response =
-            await fetch(
-                `${URL_API}?action=nuevoFolio&cedi=${encodeURIComponent(cedi)}&estructura=${encodeURIComponent(estructura)}&fecha=${encodeURIComponent(fecha)}`
-            );
+        const response = await fetch(
+            `${URL_API}?action=nuevoFolio` +
+            `&cedi=${encodeURIComponent(cedi)}` +
+            `&estructura=${encodeURIComponent(estructura)}` +
+            `&fecha=${encodeURIComponent(fecha)}` +
+            `&tipoCaptura=${encodeURIComponent(tipoCaptura)}`
+        );
 
-        const resultado =
-            await response.json();
+        const resultado = await response.json();
 
-        
-                if (!resultado.success) {
+        if (!resultado.success) {
 
             alert(resultado.mensaje);
 
@@ -423,23 +452,11 @@ async function generarNuevoFolioGrupal() {
 
                 modoFolio = "EXISTENTE";
 
-                const campoFolios =
-                    document.getElementById("campoFoliosAbiertos");
-
-                campoFolios.classList.remove("oculto");
-
-                document
-                    .getElementById("seccionBuenEstado")
-                    .classList.add("oculto");
-
                 await cargarFoliosAbiertos();
 
-                const select =
-                    document.getElementById("folioGrupalExistente");
-
+                const select = document.getElementById("folioGrupalExistente");
                 select.value = resultado.item;
 
-                // Comprobar que el folio se cargó correctamente.
                 if (select.value !== resultado.item) {
                     alert("No fue posible seleccionar el folio pendiente.");
                     return;
@@ -447,21 +464,16 @@ async function generarNuevoFolioGrupal() {
 
                 seleccionarFolioGrupal();
 
-                // Asignar la estructura del folio pendiente.
-                const estructura =
-                    document.getElementById("estructuraBuenEstado");
+                const divFolio = document.getElementById("folioGrupalActual");
 
-                estructura.value = resultado.estructura;
-                estructura.disabled = true;
-
-                // Mostrar el folio que se está continuando.
-                const divFolio =
-                    document.getElementById("folioGrupalActual");
-
-                divFolio.textContent =
-                    `Continuando folio: ${folioGrupal}`;
-
+                divFolio.textContent = `Continuando folio: ${resultado.item}`;
                 divFolio.classList.remove("oculto");
+
+                if (tipoCaptura === "BUEN ESTADO") {
+                    const selector = document.getElementById("estructuraBuenEstado");
+                    selector.value = resultado.estructura;
+                    selector.disabled = true;
+                }
 
                 actualizarContador();
             }
@@ -469,25 +481,26 @@ async function generarNuevoFolioGrupal() {
             return;
         }
 
-        folioGrupal =
-            resultado.item;
+        folioGrupal = resultado.item;
 
-            // Mostrar captura únicamente después de generar el folio.
-            document
-                .getElementById("capturaBuenEstado")
-                .classList.remove("oculto");
+        const divFolio = document.getElementById("folioGrupalActual");
 
-        const divFolio =
-            document.getElementById("folioGrupalActual");
-
-        divFolio.textContent =
-            `Folio generado: ${folioGrupal}`;
-
+        divFolio.textContent = `Folio generado: ${folioGrupal}`;
         divFolio.classList.remove("oculto");
 
-        document
-            .getElementById("estructuraBuenEstado")
-            .disabled = true;
+        if (tipoCaptura === "BUEN ESTADO") {
+
+            document.getElementById("capturaBuenEstado")
+                .classList.remove("oculto");
+
+            document.getElementById("estructuraBuenEstado").disabled = true;
+
+        } else {
+
+            document.getElementById("seccionDanada")
+                .classList.remove("oculto");
+
+        }
 
         mostrarSecciones(
             "seccionContador",
@@ -498,7 +511,6 @@ async function generarNuevoFolioGrupal() {
     } catch (error) {
 
         console.error(error);
-
         alert("Error al generar folio grupal");
 
     }
@@ -528,47 +540,47 @@ function seleccionarFolioExistente() {
 
 async function cargarFoliosAbiertos() {
 
-    const select =
-        document.getElementById("folioGrupalExistente");
+    const select = document.getElementById("folioGrupalExistente");
 
-    select.innerHTML =
-        '<option value="">Cargando...</option>';
+    select.innerHTML = '<option value="">Cargando...</option>';
 
     try {
 
-        const cedi =
-            document.getElementById("cedi").value;
+        const cedi = document.getElementById("cedi").value;
 
-        const response =
-            await fetch(
-                `${URL_API}?action=foliosAbiertos&cedi=${encodeURIComponent(cedi)}`
-            );
+        const response = await fetch(
+            `${URL_API}?action=foliosAbiertos&cedi=${encodeURIComponent(cedi)}`
+        );
 
-        const resultado =
-            await response.json();
+        const resultado = await response.json();
 
-        select.innerHTML =
-            '<option value="">Seleccionar folio</option>';
+        select.innerHTML = '<option value="">Seleccionar folio</option>';
 
-        if (
-            !resultado.success ||
-            resultado.folios.length === 0
-        ) {
-
-            select.innerHTML =
-                '<option value="">No hay folios abiertos</option>';
-
+        if (!resultado.success) {
+            alert("No fue posible consultar los folios abiertos.");
             return;
-
         }
 
-        resultado.folios.forEach(folio => {
+        // Filtrar según el tipo de captura seleccionado.
+        const foliosFiltrados = resultado.folios.filter(folio =>
+            tipoCaptura === "DANADA"
+                ? folio.esDanada === true
+                : folio.esDanada !== true
+        );
 
-            const option =
-                document.createElement("option");
+        if (foliosFiltrados.length === 0) {
 
-            option.value =
-                folio.item;
+            select.innerHTML =
+                '<option value="">No hay folios abiertos de este tipo</option>';
+
+            return;
+        }
+
+        foliosFiltrados.forEach(folio => {
+
+            const option = document.createElement("option");
+
+            option.value = folio.item;
 
             option.textContent =
                 `${folio.item} (${folio.capturadas}/${folio.limite})`;
@@ -596,17 +608,48 @@ function seleccionarFolioGrupal() {
 
     if (!folioGrupal) return;
 
-    // Mostrar los campos de captura.
+    // Ocultar ambas capturas antes de mostrar la correspondiente.
     document
-        .getElementById("capturaBuenEstado")
-        .classList.remove("oculto");
+        .getElementById("seccionBuenEstado")
+        .classList.add("oculto");
+
+    document
+        .getElementById("seccionDanada")
+        .classList.add("oculto");
+
+    if (tipoCaptura === "DANADA") {
+
+        document
+            .getElementById("seccionDanada")
+            .classList.remove("oculto");
+
+    } else {
+
+        document
+            .getElementById("seccionBuenEstado")
+            .classList.remove("oculto");
+
+        document
+            .getElementById("capturaBuenEstado")
+            .classList.remove("oculto");
+
+    }
+
+    const divFolio =
+        document.getElementById("folioGrupalActual");
+
+    divFolio.textContent =
+        `Continuando folio: ${folioGrupal}`;
+
+    divFolio.classList.remove("oculto");
 
     mostrarSecciones(
-        "seccionBuenEstado",
         "seccionContador",
         "seccionTabla",
         "seccionAcciones"
     );
+
+    actualizarContador();
 
 }
 
@@ -622,46 +665,65 @@ let esRegistroGrupal = false;
 
 opcionesCaptura.forEach(opcion => {
 
-    opcion.addEventListener('click', () => {
+    opcion.addEventListener("click", () => {
+
+        // Evitar cambiar el tipo si ya hay un folio activo.
+        if (esRegistroGrupal && folioGrupal) {
+            alert("Termina el registro del folio actual antes de cambiar el tipo de captura.");
+            return;
+        }
 
         opcionesCaptura.forEach(o =>
-            o.classList.remove('activa')
+            o.classList.remove("activa")
         );
 
-        opcion.classList.add('activa');
+        opcion.classList.add("activa");
 
-        tipoCaptura =
-            opcion.dataset.tipo;
+        tipoCaptura = opcion.dataset.tipo;
 
-        console.log(tipoCaptura);
+        // Ocultar ambas capturas antes de mostrar la correspondiente.
+        document.getElementById("seccionBuenEstado")
+            .classList.add("oculto");
 
-        if (tipoCaptura === 'BUEN ESTADO') {
+        document.getElementById("seccionDanada")
+            .classList.add("oculto");
 
-            document
-                .getElementById('seccionBuenEstado')
-                .classList.remove('oculto');
+        if (esRegistroGrupal) {
 
-                if (!esRegistroGrupal) {
+            // En grupal, primero se debe generar o seleccionar un folio.
+            document.getElementById("capturaBuenEstado")
+                .classList.add("oculto");
 
-    document
-        .getElementById('capturaBuenEstado')
-        .classList.remove('oculto');
+            document.getElementById("folioGrupalActual")
+                .classList.add("oculto");
 
-}
+            document.getElementById("campoFoliosAbiertos")
+                .classList.add("oculto");
 
-            document
-                .getElementById('seccionDanada')
-                .classList.add('oculto');
+            modoFolio = "";
+            folioGrupal = "";
+            lote = [];
+
+            renderizarTabla();
+            actualizarContador();
 
         } else {
 
-            document
-                .getElementById('seccionDanada')
-                .classList.remove('oculto');
+            // En registro por auxiliar se muestra la captura directamente.
+            if (tipoCaptura === "BUEN ESTADO") {
 
-            document
-                .getElementById('seccionBuenEstado')
-                .classList.add('oculto');
+                document.getElementById("seccionBuenEstado")
+                    .classList.remove("oculto");
+
+                document.getElementById("capturaBuenEstado")
+                    .classList.remove("oculto");
+
+            } else {
+
+                document.getElementById("seccionDanada")
+                    .classList.remove("oculto");
+
+            }
 
         }
 
@@ -864,8 +926,10 @@ if (
 ) {
 
     mostrarMensajeScanner(
-        "⚠ Serie duplicada, favor de verificar la bitácora"
+        "⚠ Esta serie ya está agregada en el folio actual."
     );
+
+    return;
 
 }
     lote.push({
@@ -1198,8 +1262,10 @@ function agregarSerieBuenEstado() {
 if (existe) {
 
     mostrarMensajeScanner(
-        "⚠ Serie duplicada, favor de verificar la bitácora"
+        "⚠ Esta serie ya está agregada en el folio actual."
     );
+
+    return;
 
 }
 
